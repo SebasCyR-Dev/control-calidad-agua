@@ -24,7 +24,7 @@ jobs:
     name: CI · pruebas y compilación
     runs-on: [self-hosted, aquacontrol]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
@@ -42,7 +42,7 @@ jobs:
     runs-on: [self-hosted, aquacontrol]
     # AQUA_ENV_FILE y AQUA_CA se definen en el archivo .env del runner (los secretos no salen de la máquina).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Construir y levantar contenedores
         run: |

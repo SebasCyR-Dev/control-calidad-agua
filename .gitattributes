@@ -1,0 +1,2 @@
+# Los scripts de shell necesitan saltos de línea LF también en Windows
+*.sh text eol=lf

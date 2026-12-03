@@ -90,4 +90,7 @@ Más detalle de arquitectura, patrones de diseño, permisos y modelo de datos en
 - [x] Sección "Investigación": pH, oxígeno disuelto y temperatura
 - [x] Backend en TypeScript con arquitectura hexagonal, microservicios, base relacional y pruebas unitarias
 - [x] Dominio y SSL (Caddy), Docker Compose
-- [ ] CI/CD (el PDF indica "a previo aviso")
+- [x] DNS local (`aquacontrol.test`) con certificado propio
+- [x] CI/CD con GitHub Actions y runner propio
+
+DNS, certificado y pipeline: [docs/DEFENSA.md](docs/DEFENSA.md).
