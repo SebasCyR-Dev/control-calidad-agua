@@ -1,0 +1,9 @@
+packages:
+  - "services/*"
+  - "frontend"
+
+# pnpm 10 no ejecuta scripts de instalación salvo que se declaren (seguridad de la cadena de suministro).
+onlyBuiltDependencies:
+  - esbuild
+ignoredBuiltDependencies:
+  - "@parcel/watcher"

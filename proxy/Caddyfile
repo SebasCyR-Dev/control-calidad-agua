@@ -1,0 +1,20 @@
+{$DOMAIN:localhost} {
+	# Local: TLS_DIRECTIVE="tls /certs/server.crt /certs/server.key" (certificado propio).
+	# Producción: dejarla vacía y Caddy usa Let's Encrypt automáticamente.
+	{$TLS_DIRECTIVE}
+
+	encode zstd gzip
+
+	# /api = API; /media = galería de cuerpos de agua (geo-service);
+	# /evidencias = fotos/videos de muestreos (field-service). Todo pasa por el gateway.
+	@backend path /api/* /media/* /evidencias/*
+	handle @backend {
+		reverse_proxy gateway:3000
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+
+	header -Server
+}

@@ -1,0 +1,15 @@
+; Zona DNS de aquacontrol.test (.test está reservado para pruebas, RFC 6761)
+$ORIGIN aquacontrol.test.
+$TTL 60
+
+@    IN SOA ns.aquacontrol.test. admin.aquacontrol.test. (
+         2026120301  ; serie
+         3600        ; refresco
+         600         ; reintento
+         86400       ; expiración
+         60 )        ; TTL negativo
+
+@    IN NS  ns
+ns   IN A   127.0.0.1
+@    IN A   127.0.0.1
+www  IN A   127.0.0.1

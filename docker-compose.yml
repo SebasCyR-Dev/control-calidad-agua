@@ -1,0 +1,104 @@
+name: control-calidad-agua
+
+x-svc-env: &svc-env
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  JWT_SECRET: ${JWT_SECRET}
+  # Clave para las llamadas entre microservicios (/internal/*). No sale al exterior.
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"   # solo local, para herramientas de desarrollo
+
+  auth-service:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: auth-service } }
+    environment:
+      <<: *svc-env
+      # Primer administrador (solo se crea si la tabla de usuarios está vacía)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on: { db: { condition: service_healthy } }
+
+  geo-service:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: geo-service } }
+    environment:
+      <<: *svc-env
+      UPLOADS_DIR: /data/uploads   # imágenes y videos de la galería
+    volumes:
+      - uploads:/data/uploads
+    depends_on: { db: { condition: service_healthy } }
+
+  field-service:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: field-service } }
+    environment:
+      <<: *svc-env
+      AUTH_URL: http://auth-service:3001
+      GEO_URL: http://geo-service:3002
+      UPLOADS_DIR: /data/uploads   # evidencias (imágenes/videos) de los muestreos
+    volumes:
+      - evidencias:/data/uploads
+    depends_on:
+      db: { condition: service_healthy }
+      auth-service: { condition: service_started }
+      geo-service: { condition: service_started }
+
+  gateway:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: gateway } }
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_URL: http://auth-service:3001
+      GEO_URL: http://geo-service:3002
+      FIELD_URL: http://field-service:3003
+    depends_on: [auth-service, geo-service, field-service]
+
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+
+  # DNS local: resuelve aquacontrol.test hacia esta máquina (perfil "dns-local").
+  dns:
+    image: coredns/coredns:1.12.0
+    profiles: [dns-local]
+    command: ["-conf", "/etc/coredns/Corefile"]
+    ports:
+      - "127.0.0.1:53:53/udp"
+      - "127.0.0.1:53:53/tcp"
+    volumes:
+      - ./dns:/etc/coredns:ro
+    restart: unless-stopped
+
+  # Proxy inverso + HTTPS.
+  # Local: certificado firmado por nuestra CA. Dominio real (TLS_DIRECTIVE vacía) -> Let's Encrypt.
+  proxy:
+    image: caddy:2
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CERTS_DIR:-./proxy/certs}:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [gateway, frontend]
+
+volumes:
+  pgdata:
+  uploads:
+  evidencias:
+  caddy_data:
+  caddy_config:

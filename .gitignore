@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+*.log
+*.tsbuildinfo
+.uploads-test
+uploads
+# Certificados y claves privadas: se generan en cada máquina, nunca se suben
+proxy/certs/

@@ -1,0 +1,73 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Un despliegue a la vez: no cancelar uno a medias.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  ci:
+    name: CI · pruebas y compilación
+    runs-on: [self-hosted, aquacontrol]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Pruebas unitarias (backend y frontend)
+        run: pnpm -r --workspace-concurrency=1 --if-present test
+
+      - name: Compilar
+        run: pnpm -r --workspace-concurrency=1 --if-present build
+
+  cd:
+    name: CD · desplegar con Docker
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, aquacontrol]
+    # AQUA_ENV_FILE y AQUA_CA se definen en el archivo .env del runner (los secretos no salen de la máquina).
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir y levantar contenedores
+        run: |
+          if (-not (Test-Path $env:AQUA_ENV_FILE)) { throw "No se encontró AQUA_ENV_FILE en el runner" }
+          docker compose --env-file "$env:AQUA_ENV_FILE" up -d --build --remove-orphans
+          if ($LASTEXITCODE -ne 0) { throw "docker compose falló" }
+
+      - name: Aplicar migraciones de base de datos
+        run: |
+          Get-ChildItem db/migrations/*.sql | Sort-Object Name | ForEach-Object {
+            Write-Host "Migración $($_.Name)"
+            docker compose --env-file "$env:AQUA_ENV_FILE" cp $_.FullName db:/tmp/migracion.sql
+            docker compose --env-file "$env:AQUA_ENV_FILE" exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U $POSTGRES_USER -d $POSTGRES_DB -f /tmp/migracion.sql'
+            if ($LASTEXITCODE -ne 0) { throw "Falló la migración $($_.Name)" }
+          }
+
+      - name: Recargar proxy y DNS
+        run: docker compose --env-file "$env:AQUA_ENV_FILE" up -d --force-recreate proxy dns
+
+      - name: Verificar que la aplicación responde (HTTPS con nuestra CA)
+        run: |
+          $url = 'https://aquacontrol.test/api/public/cuerpos-agua'
+          foreach ($intento in 1..20) {
+            curl.exe --silent --fail --output NUL --ssl-no-revoke --cacert "$env:AQUA_CA" --resolve aquacontrol.test:443:127.0.0.1 $url
+            if ($LASTEXITCODE -eq 0) { Write-Host "OK en el intento $intento"; exit 0 }
+            Start-Sleep -Seconds 3
+          }
+          throw "La aplicación no respondió en $url"

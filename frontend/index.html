@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Estado de la calidad del agua de ríos, arroyos, lagos y humedales: información pública, abierta y verificada." />
+    <meta name="theme-color" content="#0369a1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>AquaControl · Calidad del agua</title>
+    <script>
+      // Aplica el tema guardado antes de pintar para evitar el parpadeo claro/oscuro.
+      (function () {
+        try {
+          var t = localStorage.getItem('aquacontrol.theme');
+          if (t !== 'light' && t !== 'dark') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Esta aplicación necesita JavaScript para funcionar.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

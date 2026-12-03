@@ -1,0 +1,6 @@
+# Servidor DNS local (CoreDNS): autoritativo para el dominio de la defensa.
+aquacontrol.test:53 {
+    file /etc/coredns/db.aquacontrol.test
+    log
+    errors
+}
