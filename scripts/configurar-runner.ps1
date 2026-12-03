@@ -19,14 +19,17 @@ if (-not (Test-Path (Join-Path $RunnerDir '.runner'))) {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo registrar el runner (revisa el token y la URL).' }
 }
 
-# Variables que ven los trabajos. Las GIT_CONFIG_* impiden que el runner use o borre las
-# credenciales de GitHub guardadas en Windows (el pipeline usa su propio token temporal).
+# Configuracion de Git propia del runner: "helper =" vacio anula los ayudantes de credenciales,
+# asi el runner no usa ni borra las credenciales de GitHub guardadas en Windows
+# (el pipeline usa su propio token temporal).
+$gitconfig = Join-Path $RunnerDir 'gitconfig-runner'
+@('[credential]', "`thelper =") | Set-Content -Path $gitconfig -Encoding ascii
+
+# Variables que ven los trabajos.
 @(
     "AQUA_ENV_FILE=$proyecto\.env"
     "AQUA_CA=$proyecto\proxy\certs\ca.crt"
-    'GIT_CONFIG_COUNT=1'
-    'GIT_CONFIG_KEY_0=credential.helper'
-    'GIT_CONFIG_VALUE_0='
+    "GIT_CONFIG_GLOBAL=$gitconfig"
     'GIT_TERMINAL_PROMPT=0'
     'GCM_INTERACTIVE=never'
 ) | Set-Content -Path (Join-Path $RunnerDir '.env') -Encoding ascii
